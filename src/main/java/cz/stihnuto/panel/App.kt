@@ -215,6 +215,43 @@ class HeatingRepo(app: App) : Repo(app) {
         ) { app.settings.hubKlap = true }.also { hub = it }
     }
 
+    /** Stav hledání hubu v síti (pro okno Topení); prázdné = nehledá se. */
+    @Volatile var searchStatus: String = ""; private set
+    @Volatile private var searching = false
+    private var lastSearch = 0L
+
+    /**
+     * Najde hub v síti, když změnil IP adresu. Samo se spustí, když hub neodpovídá
+     * (nejvýš jednou za 10 minut); [manual] = klepnutí na „Najít hub“.
+     */
+    fun findHub(manual: Boolean = false) {
+        if (searching || app.settings.tapoUser.isBlank() || app.settings.tapoPass.isBlank()) return
+        if (!manual && System.currentTimeMillis() - lastSearch < 10 * 60_000L) return
+        searching = true
+        lastSearch = System.currentTimeMillis()
+        searchStatus = "Hledám hub v síti…"
+        notifyChanged()
+        app.io.execute {
+            val old = app.settings.hubIp.trim()
+            val found = try {
+                cz.stihnuto.panel.tapo.HubFinder.find(app.settings.tapoUser.trim(), app.settings.tapoPass, skip = null)
+            } catch (e: Exception) { Log.w("Panel", "hledání hubu", e); null }
+            searching = false
+            if (found != null) {
+                searchStatus = if (found.ip == old) "Hub je na adrese ${found.ip}."
+                else "Hub se přestěhoval na adresu ${found.ip} (dřív $old) — adresa uložena."
+                app.settings.hubIp = found.ip
+                app.settings.hubKlap = true // ověřený přes KLAP
+                synchronized(this) { hub = null }
+                refresh()
+            } else {
+                searchStatus = "Hub jsem v síti nenašel. Je zapnutý a připojený k WiFi? " +
+                    "Jeho adresu najdeš v aplikaci Kasa/Tapo → hub → ⚙ → Informace o zařízení."
+                notifyChanged()
+            }
+        }
+    }
+
     fun refresh() {
         if (!configured) {
             error = null; loaded = true; notifyChanged(); return
@@ -230,9 +267,13 @@ class HeatingRepo(app: App) : Repo(app) {
                 error = when (e) {
                     // hub je ve stejné síti — když neodpovídá, je vypnutý nebo má jinou adresu
                     is java.net.ConnectException, is java.net.SocketTimeoutException, is java.net.NoRouteToHostException ->
-                        "Hub na adrese ${app.settings.hubIp.trim()} neodpovídá. Je zapnutý? (IP se mění v Přihlášení.)"
+                        "Hub na adrese ${app.settings.hubIp.trim()} neodpovídá."
                     else -> e.message ?: e.javaClass.simpleName
                 }
+                // neodpovídá, nebo na jeho adrese je teď jiné zařízení → zkusit ho najít
+                if (e is java.net.ConnectException || e is java.net.SocketTimeoutException ||
+                    e is java.net.NoRouteToHostException || (e.message ?: "").contains("neodpovídá hub")
+                ) app.main.post { findHub() }
             }
             loaded = true
             notifyChanged()

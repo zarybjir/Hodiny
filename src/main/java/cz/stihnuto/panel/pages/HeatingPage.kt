@@ -57,6 +57,9 @@ class HeatingPage(ctx: Context) : Page(ctx) {
             return
         }
         repo.error?.let { list.addView(message(it)) }
+        if (repo.searchStatus.isNotEmpty()) list.addView(message(repo.searchStatus))
+        if (repo.error != null) list.addView(Ui.button(ctx, "Najít hub v síti", u * 4.2f) { repo.findHub(manual = true) },
+            LinearLayout.LayoutParams(-2, -2).apply { topMargin = (u * 2).toInt() })
         if (!repo.loaded) {
             list.addView(message("Načítám…"))
             return
