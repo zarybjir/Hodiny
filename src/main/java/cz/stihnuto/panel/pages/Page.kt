@@ -38,5 +38,44 @@ object Pages {
         "air" to Info("Vzduch") { AirPage(it) },
         "claude" to Info("Claude") { ClaudePage(it) },
         "apps" to Info("Aplikace") { AppsPage(it) },
+        // jen pro tablet: víc věcí na jedné obrazovce
+        "overview" to Info("Přehled") { OverviewPage(it) },
+        "forecast" to Info("Počasí a předpověď") { SplitPage(it, vertical = true, WeatherPage(it), HourlyPage(it), 0.56f) },
+        "home" to Info("Domov (topení a vzduch)") { SplitPage(it, vertical = false, HeatingPage(it), AirPage(it), 0.57f) },
     )
+
+    /** Okna, která dávají smysl jen na velkém displeji. */
+    val TABLET_ONLY = setOf("overview", "forecast", "home")
+
+    /** Okna, která jdou v daném režimu vybrat do pořadí. */
+    fun available(tablet: Boolean): List<String> =
+        all.keys.filter { tablet || it !in TABLET_ONLY }
+
+    /** Kde hledat okno, které v pořadí není (tablet má topení a vzduch spojené v Domov atd.). */
+    fun alias(id: String): List<String> = when (id) {
+        "clock" -> listOf("overview")
+        "weather", "hourly" -> listOf("forecast")
+        "heating", "air" -> listOf("home")
+        "overview" -> listOf("clock")
+        "forecast" -> listOf("weather", "hourly")
+        "home" -> listOf("heating", "air")
+        else -> emptyList()
+    }
+}
+
+/** Dvě okna vedle sebe (nebo pod sebou) jako jedno — pro tablet. */
+class SplitPage(ctx: Context, vertical: Boolean, private val a: Page, private val b: Page, ratio: Float) : Page(ctx) {
+    override val view: View = android.widget.LinearLayout(ctx).apply {
+        orientation = if (vertical) android.widget.LinearLayout.VERTICAL else android.widget.LinearLayout.HORIZONTAL
+        val gap = (cz.stihnuto.panel.Ui.unit(ctx) * 1.5f).toInt()
+        fun lp(w: Float, first: Boolean) =
+            (if (vertical) android.widget.LinearLayout.LayoutParams(-1, 0, w) else android.widget.LinearLayout.LayoutParams(0, -1, w))
+                .apply { if (!first) { if (vertical) topMargin = gap else leftMargin = gap } }
+        addView(a.view, lp(ratio, true))
+        addView(b.view, lp(1f - ratio, false))
+    }
+
+    override fun onShow() { a.onShow(); b.onShow() }
+    override fun onHide() { a.onHide(); b.onHide() }
+    override fun onDestroy() { a.onDestroy(); b.onDestroy() }
 }

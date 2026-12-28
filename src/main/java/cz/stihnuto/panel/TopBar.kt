@@ -9,8 +9,11 @@ import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
 
-/** Horní lišta s kartami oken — rychlé přepínání. Dá se vypnout v nastavení. */
-class TopBar(ctx: Context) : View(ctx) {
+/**
+ * Horní lišta s kartami oken — rychlé přepínání. Dá se vypnout v nastavení.
+ * Na tabletu [vertical] = svislá lišta u levého okraje (ikona s popiskem pod sebou).
+ */
+class TopBar(ctx: Context, private val vertical: Boolean = false) : View(ctx) {
     private var ids: List<String> = emptyList()
     private var current = 0
     var onPick: ((Int) -> Unit)? = null
@@ -24,12 +27,40 @@ class TopBar(ctx: Context) : View(ctx) {
     private fun label(id: String) = when (id) {
         "clock" -> "Čas"; "calendar" -> "Kalendář"; "weather" -> "Počasí"; "hourly" -> "Předpověď"
         "radar" -> "Radar"; "music" -> "Hudba"; "heating" -> "Topení"; "air" -> "Vzduch"; "claude" -> "Pepo"; "apps" -> "Aplikace"
+        "overview" -> "Přehled"; "forecast" -> "Počasí"; "home" -> "Domov"
         else -> cz.stihnuto.panel.pages.Pages.all[id]?.title ?: id
+    }
+
+    /** Výška jedné položky svislé lišty a kde lišta začíná (položky jsou svisle na střed). */
+    private fun itemH() = minOf(height.toFloat() / ids.size.coerceAtLeast(1), u * 20f)
+    private fun railTop() = (height - itemH() * ids.size) / 2
+
+    private fun drawVertical(c: Canvas) {
+        val ih = itemH()
+        val top = railTop()
+        val cx = width / 2f
+        p.textAlign = Paint.Align.CENTER
+        ids.forEachIndexed { i, id ->
+            val y = top + i * ih
+            val on = i == current
+            val iy = y + ih * 0.40f
+            if (on) {
+                p.color = 0xFF2B3A55.toInt()
+                c.drawRoundRect(RectF(cx - u * 6f, iy - u * 3.4f, cx + u * 6f, iy + u * 3.4f), u * 3.4f, u * 3.4f, p)
+            }
+            val col = if (on) Ui.PRIMARY else Ui.DIM
+            icon(c, id, cx, iy, u * 2.1f, col)
+            p.color = col
+            p.typeface = if (on) Ui.MEDIUM else Typeface.DEFAULT
+            p.textSize = u * 2.5f
+            c.drawText(label(id), cx, iy + u * 7.2f, p)
+        }
     }
 
     override fun onDraw(c: Canvas) {
         p.color = Ui.BG; c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
         if (ids.isEmpty()) return
+        if (vertical) { drawVertical(c); return }
         val tw = width.toFloat() / ids.size
         p.textAlign = Paint.Align.CENTER
         ids.forEachIndexed { i, id ->
@@ -56,13 +87,20 @@ class TopBar(ctx: Context) : View(ctx) {
         p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) = c.drawLine(x1, y1, x2, y2, p)
         when (id) {
+            "overview" -> { // domeček
+                val path = Path()
+                path.moveTo(cx - r, cy - r * 0.05f); path.lineTo(cx, cy - r * 0.95f); path.lineTo(cx + r, cy - r * 0.05f)
+                path.lineTo(cx + r * 0.8f, cy - r * 0.05f); path.lineTo(cx + r * 0.8f, cy + r * 0.9f)
+                path.lineTo(cx - r * 0.8f, cy + r * 0.9f); path.lineTo(cx - r * 0.8f, cy - r * 0.05f); path.close()
+                c.drawPath(path, p)
+            }
             "clock" -> { c.drawCircle(cx, cy, r, p); line(cx, cy, cx, cy - r * 0.55f); line(cx, cy, cx + r * 0.5f, cy) }
             "calendar" -> {
                 c.drawRoundRect(RectF(cx - r, cy - r * 0.8f, cx + r, cy + r), r * 0.2f, r * 0.2f, p)
                 line(cx - r, cy - r * 0.3f, cx + r, cy - r * 0.3f)
                 line(cx - r * 0.4f, cy - r * 1.1f, cx - r * 0.4f, cy - r * 0.6f); line(cx + r * 0.4f, cy - r * 1.1f, cx + r * 0.4f, cy - r * 0.6f)
             }
-            "weather" -> {
+            "weather", "forecast" -> {
                 c.drawCircle(cx, cy, r * 0.5f, p)
                 for (k in 0 until 8) { val a = k * Math.PI / 4; line((cx + Math.cos(a) * r * 0.8).toFloat(), (cy + Math.sin(a) * r * 0.8).toFloat(), (cx + Math.cos(a) * r * 1.05).toFloat(), (cy + Math.sin(a) * r * 1.05).toFloat()) }
             }
@@ -72,7 +110,7 @@ class TopBar(ctx: Context) : View(ctx) {
                 line(cx, cy + r * 0.6f, cx, cy - r * 0.8f); line(cx, cy - r * 0.8f, cx + r * 0.6f, cy - r)
                 p.style = Paint.Style.FILL; c.drawOval(RectF(cx - r * 0.6f, cy + r * 0.3f, cx, cy + r * 0.9f), p)
             }
-            "heating" -> {
+            "heating", "home" -> {
                 val path = Path(); path.moveTo(cx, cy - r)
                 path.quadTo(cx + r * 0.9f, cy - r * 0.2f, cx + r * 0.5f, cy + r * 0.5f)
                 path.arcTo(RectF(cx - r * 0.55f, cy - r * 0.15f, cx + r * 0.55f, cy + r * 0.95f), -30f, 240f, false)
@@ -98,8 +136,9 @@ class TopBar(ctx: Context) : View(ctx) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (ids.isEmpty()) return false
         if (e.actionMasked == MotionEvent.ACTION_UP) {
-            val i = (e.x / (width.toFloat() / ids.size)).toInt().coerceIn(0, ids.size - 1)
-            onPick?.invoke(i)
+            val i = if (vertical) ((e.y - railTop()) / itemH()).toInt()
+            else (e.x / (width.toFloat() / ids.size)).toInt()
+            if (i in ids.indices) onPick?.invoke(i)
         }
         return true
     }

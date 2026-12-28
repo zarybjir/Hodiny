@@ -59,8 +59,10 @@ class App : Application() {
     }
 
     fun showPage(id: String): Boolean {
-        if (id !in settings.pageList()) return false
-        main.post { navigator?.invoke(id) }
+        val list = settings.pageList()
+        // tablet má některá okna spojená (topení + vzduch = Domov) — najdi to, kde je
+        val target = if (id in list) id else cz.stihnuto.panel.pages.Pages.alias(id).firstOrNull { it in list } ?: return false
+        main.post { navigator?.invoke(target) }
         return true
     }
 

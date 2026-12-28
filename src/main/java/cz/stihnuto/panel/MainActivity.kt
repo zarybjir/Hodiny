@@ -30,6 +30,9 @@ class MainActivity : Activity() {
     private var ids: List<String> = emptyList()
     private val pages = mutableMapOf<String, Page>()
     private var index = 0
+    /** Režim tablet, ve kterém se okno postavilo (při změně se postaví znovu). */
+    private var tablet = false
+    private var rail: TopBar? = null
     private val idleReturn = Runnable { goHome() }
     private val brightnessTick = object : Runnable {
         override fun run() {
@@ -42,16 +45,27 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        tablet = app.settings.tablet
         val root = FrameLayout(this).apply { setBackgroundColor(Ui.BG) }
         pager = Pager(this).apply {
             onSwipe = { dir -> show((index + dir + ids.size) % ids.size, dir) }
             onTouchAny = { resetIdle() }
         }
         val u = Ui.unit(this)
+        val railW = (u * 19).toInt()
         root.addView(pager, FrameLayout.LayoutParams(-1, -1).apply {
-            // displej hodin kousek obrazu vpravo schová pod rámeček
-            rightMargin = (resources.displayMetrics.widthPixels * 0.035f).toInt()
+            if (tablet) {
+                // tablet: vlevo svislá lišta s okny, obraz bez okrajů
+                leftMargin = railW
+            } else {
+                // displej hodin kousek obrazu vpravo schová pod rámeček
+                rightMargin = (resources.displayMetrics.widthPixels * 0.035f).toInt()
+            }
         })
+        if (tablet) rail = TopBar(this, vertical = true).apply {
+            onPick = { i -> show(i, if (i > index) 1 else -1) }
+            root.addView(this, FrameLayout.LayoutParams(railW, -1, Gravity.START))
+        }
         dots = Dots(this) { i -> show(i, if (i > index) 1 else -1) }
         root.addView(dots, FrameLayout.LayoutParams(-1, (u * 6).toInt(), Gravity.BOTTOM))
         topBar = TopBar(this).apply { onPick = { i -> show(i, if (i > index) 1 else -1) } }
@@ -69,7 +83,9 @@ class MainActivity : Activity() {
         buildPages()
 
         val prefs = getSharedPreferences("panel", MODE_PRIVATE)
-        if (!prefs.getBoolean("home_offered", false)) {
+        // tablet má tlačítko Domů a překrytí smí — náhradní domovská obrazovka a Usnadnění jsou jen pro hodiny
+        if (tablet) {
+        } else if (!prefs.getBoolean("home_offered", false)) {
             prefs.edit().putBoolean("home_offered", true).apply()
             app.main.postDelayed({ Updater.setHome(this, true) }, 1500)
         } else if (!Overlay.allowed(this) && !prefs.getBoolean("accessibility_asked", false)) {
@@ -86,11 +102,13 @@ class MainActivity : Activity() {
     }
 
     private fun buildPages() {
+        // přepnutý režim tablet → postavit celé okno znovu (jiná lišta, jiné velikosti)
+        if (app.settings.tablet != tablet) { recreate(); return }
         pages[ids.getOrNull(index)]?.onHide()
         pages.values.forEach { it.onDestroy() }
         pager.removeAllViews()
         pages.clear()
-        ids = app.settings.pageList().filter { it in Pages.all }.ifEmpty { listOf("clock") }
+        ids = app.settings.pageList().filter { it in Pages.all }.ifEmpty { listOf(if (tablet) "overview" else "clock") }
         for (id in ids) {
             val p = Pages.all.getValue(id).create(this)
             pages[id] = p
@@ -105,10 +123,10 @@ class MainActivity : Activity() {
     /** Zapne/vypne horní lištu a posune obsah pod ni. */
     private fun applyTopBar() {
         if (!::topBar.isInitialized) return
-        val on = app.settings.topBar
+        val on = app.settings.topBar && !tablet
         val u = Ui.unit(this)
         topBar.visibility = if (on) View.VISIBLE else View.GONE
-        dots.visibility = if (on) View.GONE else View.VISIBLE
+        dots.visibility = if (on || tablet) View.GONE else View.VISIBLE
         (pager.layoutParams as FrameLayout.LayoutParams).topMargin = if (on) (u * TOP_BAR_U).toInt() else 0
         pager.requestLayout()
     }
@@ -138,6 +156,7 @@ class MainActivity : Activity() {
         new.onShow()
         dots.set(ids.size, index)
         topBar.set(ids, index)
+        rail?.set(ids, index)
         resetIdle()
     }
 

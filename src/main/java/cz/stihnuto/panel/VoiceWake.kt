@@ -56,6 +56,10 @@ object VoiceWake {
     var onCommand: ((String) -> Unit)? = null
     /** Volá se, když zazní aktivační fráze (zobrazit „Poslouchám…“). */
     var onWake: (() -> Unit)? = null
+    /** Povel po aktivačním slově rozpozná Google (tablet), ne Vosk. */
+    @Volatile var googleCommands = false
+    /** Do kdy povel řeší Google — Vosk mezitím povely nepředává (jinak by se ptal dvakrát). */
+    @Volatile private var googleUntil = 0L
     /** Hotová odpověď z režimu, kde Gemini odpovídá rovnou z nahrávky (zobrazit a přečíst). */
     var onAnswer: ((String) -> Unit)? = null
 
@@ -513,14 +517,21 @@ object VoiceWake {
 
     private fun wake() {
         log("fráze zachycena")
-        awaitingCommand = true
         wakeAt = System.currentTimeMillis()
+        if (googleCommands) {
+            awaitingCommand = false
+            googleUntil = wakeAt + 12_000
+        } else awaitingCommand = true
         onWake?.invoke()
     }
 
     private fun handle(app: App, raw: String) {
         if (geminiGate) return // povel řeší Gemini z nahrávky
         val text = raw.replace("[unk]", " ").replace(Regex("\\s+"), " ").trim()
+        if (System.currentTimeMillis() < googleUntil) {
+            if (text.isNotEmpty()) log("věta (povel řeší Google): „$text“")
+            return
+        }
         if (text.isNotEmpty()) log("věta: „$text“")
         if (text.isNotEmpty()) { lastHeard = text; lastHeardAt = System.currentTimeMillis() }
         if (awaitingCommand && System.currentTimeMillis() - wakeAt > 10_000) awaitingCommand = false

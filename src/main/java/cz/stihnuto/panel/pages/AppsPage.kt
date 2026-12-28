@@ -235,13 +235,13 @@ class AppsPage(ctx: Context) : Page(ctx) {
     /** Pořadí: zapnutá okna v nastaveném pořadí, pod nimi vypnutá. */
     private fun windowOrder(): Pair<MutableList<String>, List<String>> {
         val on = app.settings.pageList().filter { it != "apps" && it in Pages.all }.toMutableList()
-        val off = Pages.all.keys.filter { it != "apps" && it !in on }
+        val off = Pages.available(app.settings.tablet).filter { it != "apps" && it !in on }
         return on to off
     }
 
     private fun saveWindows(on: List<String>) {
         app.settings.pages = on.joinToString(",")
-        if (app.settings.homePage !in on) app.settings.homePage = on.firstOrNull() ?: "clock"
+        if (app.settings.homePage !in on) app.settings.homePage = on.firstOrNull() ?: if (app.settings.tablet) "overview" else "clock"
         windowsChanged = true
         render()
     }
@@ -320,14 +320,35 @@ class AppsPage(ctx: Context) : Page(ctx) {
             setPadding((u * 4).toInt(), (u * 2.5f).toInt(), (u * 3).toInt(), (u * 2.5f).toInt())
         }
         val on0 = app.settings.topBar
-        tbRow.addView(Ui.text(ctx, "Horní lišta s kartami", u * 4.8f, Ui.TEXT, Ui.MEDIUM), LinearLayout.LayoutParams(0, -2, 1f))
-        tbRow.addView(Ui.button(ctx, if (on0) "Zapnuto" else "Vypnuto", u * 4.2f,
-            if (on0) Ui.PRIMARY else Ui.CARD_HI, if (on0) Ui.BG else Ui.TEXT) {
-            app.settings.topBar = !on0
-            app.navigator?.invoke("__topbar__")
+        if (!app.settings.tablet) {
+            tbRow.addView(Ui.text(ctx, "Horní lišta s kartami", u * 4.8f, Ui.TEXT, Ui.MEDIUM), LinearLayout.LayoutParams(0, -2, 1f))
+            tbRow.addView(Ui.button(ctx, if (on0) "Zapnuto" else "Vypnuto", u * 4.2f,
+                if (on0) Ui.PRIMARY else Ui.CARD_HI, if (on0) Ui.BG else Ui.TEXT) {
+                app.settings.topBar = !on0
+                app.navigator?.invoke("__topbar__")
+                render()
+            })
+            list.addView(tbRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (u * 1.5f).toInt(); bottomMargin = (u * 1.5f).toInt() })
+        }
+        // režim tablet: velký displej = boční lišta, Přehled, spojená okna, menší písmo
+        val tabRow = LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = Ui.rounded(Ui.CARD, u * 3)
+            setPadding((u * 4).toInt(), (u * 2.5f).toInt(), (u * 3).toInt(), (u * 2.5f).toInt())
+        }
+        val mode = app.settings.tabletMode
+        val tabCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        tabCol.addView(Ui.text(ctx, "Režim tablet", u * 4.8f, Ui.TEXT, Ui.MEDIUM))
+        tabCol.addView(Ui.text(ctx, if (app.settings.tablet) "Teď zapnutý — boční lišta, Přehled, spojená okna."
+            else "Teď vypnutý — rozvržení pro malý displej hodin.", u * 3.6f, Ui.DIM))
+        tabRow.addView(tabCol, LinearLayout.LayoutParams(0, -2, 1f))
+        tabRow.addView(Ui.button(ctx, when (mode) { "on" -> "Zapnuto"; "off" -> "Vypnuto"; else -> "Automaticky" }, u * 4.2f,
+            if (mode == "auto") Ui.CARD_HI else Ui.PRIMARY, if (mode == "auto") Ui.TEXT else Ui.BG) {
+            app.settings.tabletMode = when (mode) { "auto" -> "on"; "on" -> "off"; else -> "auto" }
+            windowsChanged = true
             render()
         })
-        list.addView(tbRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (u * 1.5f).toInt(); bottomMargin = (u * 1.5f).toInt() })
+        list.addView(tabRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (u * 1.5f).toInt() })
         list.addView(Ui.text(ctx, "Šipkami změníš pořadí, ★ = domovské okno, vypnutá se nezobrazují. Okno Aplikace je vždy poslední.",
             u * 3.8f, Ui.DIM), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (u * 1).toInt() })
         val (on, off) = windowOrder()

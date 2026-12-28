@@ -75,6 +75,8 @@ class ClaudePage(ctx: Context) : Page(ctx) {
             ttsReady = st == TextToSpeech.SUCCESS &&
                 tts?.setLanguage(Locale("cs", "CZ"))?.let { it >= TextToSpeech.LANG_AVAILABLE } == true
         }
+        // tablet: povel po aktivačním slově rozpozná Google (mnohem přesnější než offline Vosk)
+        cz.stihnuto.panel.VoiceWake.googleCommands = googleSpeech() && app.settings.voiceMode == "vosk"
         cz.stihnuto.panel.VoiceWake.onWake = {
             app.main.post {
                 app.showPage("claude")
@@ -82,6 +84,7 @@ class ClaudePage(ctx: Context) : Page(ctx) {
                 answer.text = ""
                 status.text = "Poslouchám…"
                 mic.active = true
+                if (cz.stihnuto.panel.VoiceWake.googleCommands) listen()
             }
         }
         cz.stihnuto.panel.VoiceWake.onCommand = { cmd -> app.main.post { app.showPage("claude"); ask(cmd) } }
@@ -104,9 +107,13 @@ class ClaudePage(ctx: Context) : Page(ctx) {
         mic.active = false
     }
 
+    /** Tablet s rozpoznáváním řeči od Googlu (hodiny ho nemají). */
+    private fun googleSpeech() = app.settings.tablet && SpeechRecognizer.isRecognitionAvailable(ctx)
+
     private fun listen() {
-        // Nejspolehlivější: nahrát větu a nechat ji přepsat Gemini (rozumí česky výborně)
-        if (cz.stihnuto.panel.Transcribe.available(app)) {
+        // Hodiny: nejspolehlivější je nahrát větu a nechat ji přepsat Gemini (rozumí česky výborně).
+        // Tablet má lepší mikrofon a rozpoznávání od Googlu — to je rychlejší a stačí.
+        if (cz.stihnuto.panel.Transcribe.available(app) && !googleSpeech()) {
             tts?.stop()
             cz.stihnuto.panel.VoiceWake.pause(true)
             mic.active = true

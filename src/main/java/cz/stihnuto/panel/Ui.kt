@@ -56,10 +56,16 @@ object Ui {
 
     fun deg(v: Double?) = if (v == null || v.isNaN()) "–" else "${Math.round(v)}°"
 
-    /** Jednotka velikosti = 1 % výšky obrazovky. Na 4" hodinách i na tabletu vypadá stejně. */
+    /** Běží v režimu tablet (velký displej). */
+    val tablet: Boolean get() = try { App.instance.settings.tablet } catch (e: Exception) { false }
+
+    /**
+     * Jednotka velikosti = 1 % výšky obrazovky. Na tabletu menší (0,62 %): displej je
+     * fyzicky 2,5× větší než u hodin, takže se vejde víc a písmo je pořád velké.
+     */
     fun unit(ctx: Context): Float {
         val m = ctx.resources.displayMetrics
-        return minOf(m.heightPixels, m.widthPixels) / 100f
+        return minOf(m.heightPixels, m.widthPixels) / 100f * (if (tablet) 0.62f else 1f)
     }
 
     fun paint(color: Int, size: Float, face: Typeface = REGULAR, align: Paint.Align = Paint.Align.LEFT) =

@@ -5,17 +5,37 @@ import android.content.Context
 /** Veškeré nastavení. Mění se přes webovou stránku http://<ip-hodin>:8080. */
 class Settings(ctx: Context) {
     private val p = ctx.getSharedPreferences("panel", Context.MODE_PRIVATE)
+    private val res = ctx.resources
+
+    /** Režim tablet: „auto“ = podle velikosti displeje, „on“ / „off“ = ručně. */
+    var tabletMode: String by str("tablet_mode", "auto")
+
+    /** Běží na tabletu (velký displej): jiné rozvržení oken, boční lišta, menší písmo. */
+    val tablet: Boolean
+        get() = when (tabletMode) {
+            "on" -> true
+            "off" -> false
+            else -> res.configuration.smallestScreenWidthDp >= 600
+        }
 
     var place: String by str("place", "Praha")
     var lat: Double by dbl("lat", 50.0755)
     var lon: Double by dbl("lon", 14.4378)
 
-    /** Pořadí oken, oddělené čárkou. Okno, které tu není, se nezobrazí. */
-    var pages: String by str("pages", "clock,calendar,weather,hourly,radar,music,heating,air,claude")
+    /** Pořadí oken, oddělené čárkou. Okno, které tu není, se nezobrazí. Hodiny a tablet mají každý své. */
+    var pages: String
+        get() = if (tablet) tabletPages else clockPages
+        set(v) { if (tablet) tabletPages = v else clockPages = v }
+    private var clockPages: String by str("pages", "clock,calendar,weather,hourly,radar,music,heating,air,claude")
+    private var tabletPages: String by str("tablet_pages", "overview,calendar,forecast,radar,home,music,claude")
 
     /** Odkazy na kalendáře ve formátu iCal (.ics), každý na nový řádek. */
     var calendarUrls: String by str("calendar_urls", "")
-    var homePage: String by str("home_page", "clock")
+    var homePage: String
+        get() = if (tablet) tabletHome else clockHome
+        set(v) { if (tablet) tabletHome = v else clockHome = v }
+    private var clockHome: String by str("home_page", "clock")
+    private var tabletHome: String by str("tablet_home", "overview")
     /** Pořadí vtipů (první = „Brutopýr"). */
     var jokeIndex: Int by int("joke_index", 0)
     /** Region pro tipy na akce pro děti (Kudyznudy). */

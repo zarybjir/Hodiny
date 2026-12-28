@@ -96,28 +96,40 @@ class ClockGraph(private val u: Float) {
             c.drawText(app.weather.error ?: "Načítám počasí…", w / 2, (graphRect.top + graphRect.bottom) / 2, small)
             return
         }
-        val key = "${wx.fetchedAt}|${now.hour}|${now.toLocalDate()}|${graphRect.width().toInt()}x${graphRect.height().toInt()}"
+        val bmp = graphBitmap(graphRect.width().toInt(), graphRect.height().toInt(), h, 0.15f) ?: return
+        c.drawBitmap(bmp, graphRect.left, graphRect.top, null)
+    }
+
+    /**
+     * Graf od této hodiny do konce zítřka v bitmapě [w] × [h]; překresluje se jen při nových
+     * datech nebo nové hodině. [S] = měřítko písma, [iconK] = velikost ikon (podíl [S]).
+     * Používá i Přehled na tabletu. Null = počasí ještě není.
+     */
+    fun graphBitmap(w: Int, h: Int, S: Float, iconK: Float): Bitmap? {
+        val wx = App.instance.weather.data ?: return null
+        val now = LocalDateTime.now()
+        val key = "${wx.fetchedAt}|${now.hour}|${now.toLocalDate()}|${w}x$h|$S|$iconK"
         var bmp = cache
         if (bmp == null || key != cacheKey) {
-            if (bmp == null || bmp.width != graphRect.width().toInt() || bmp.height != graphRect.height().toInt()) {
+            if (bmp == null || bmp.width != w.coerceAtLeast(1) || bmp.height != h.coerceAtLeast(1)) {
                 bmp?.recycle()
-                bmp = Bitmap.createBitmap(graphRect.width().toInt().coerceAtLeast(1), graphRect.height().toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                bmp = Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             }
             bmp.eraseColor(0)
             val thisHour = now.withMinute(0).withSecond(0).withNano(0)
             val cutoff = now.toLocalDate().plusDays(2).atStartOfDay()
             val list = wx.hours.filter { !it.time.isBefore(thisHour) && it.time.isBefore(cutoff) }
-            if (list.size >= 2) drawGraph(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), h, list)
+            if (list.size >= 2) drawGraph(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), S, list, iconK)
             cache = bmp; cacheKey = key
         }
-        c.drawBitmap(bmp, graphRect.left, graphRect.top, null)
+        return bmp
     }
 
     /**
      * Rozměry písma a ikon jsou dané podílem výšky obrazovky [S] (hodiny mají jen 800 × 480 bodů
      * na 4 palcích — menší písmo by nešlo přečíst), rozložení podílem výšky karty.
      */
-    private fun drawGraph(c: Canvas, w: Float, h: Float, S: Float, hs: List<Hour>) {
+    private fun drawGraph(c: Canvas, w: Float, h: Float, S: Float, hs: List<Hour>, iconK: Float) {
         val n = hs.size
         rect.set(0f, 0f, w, h)
         fill.shader = null; fill.color = Ui.CARD
@@ -186,7 +198,7 @@ class ClockGraph(private val u: Float) {
         val ws = S * 0.042f
         for (i in hs.indices step step) {
             val hr = hs[i]
-            WeatherIcon.draw(c, hr.code, hr.isDay, x(i), iconY, S * 0.15f)
+            WeatherIcon.draw(c, hr.code, hr.isDay, x(i), iconY, S * iconK)
             // vítr: šipka (kam fouká) a km/h pod ikonou, barva podle nárazů
             val col = windColor(hr.gusts)
             val wt = "${Math.round(hr.wind)}"

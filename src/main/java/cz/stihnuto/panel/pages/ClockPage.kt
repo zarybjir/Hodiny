@@ -67,7 +67,7 @@ class ClockPage(ctx: Context) : Page(ctx) {
      * při změně se barva plynule přelije. Když čistička běží, proužkem pomalu putuje světlý
      * odlesk. Bez čističky (nebo bez dat) není vidět. Klepnutí otevře okno Vzduch.
      */
-    private class AirBar(ctx: Context) : View(ctx) {
+    class AirBar(ctx: Context) : View(ctx) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val shine = Paint(Paint.ANTI_ALIAS_FLAG)
         private val glow = Paint(Paint.ANTI_ALIAS_FLAG)

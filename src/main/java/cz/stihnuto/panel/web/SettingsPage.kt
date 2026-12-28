@@ -13,8 +13,8 @@ object SettingsPage {
     fun render(app: App): String {
         val s = app.settings
         val ip = WebServer.localIp() ?: "<ip-hodin>"
-        val allJson = Pages.all.entries.joinToString(",", "{", "}") {
-            org.json.JSONObject.quote(it.key) + ":" + org.json.JSONObject.quote(it.value.title)
+        val allJson = Pages.available(s.tablet).joinToString(",", "{", "}") {
+            org.json.JSONObject.quote(it) + ":" + org.json.JSONObject.quote(Pages.all.getValue(it).title)
         }
         fun field(name: String, label: String, value: String, hint: String = "", type: String = "text") =
             """<label>$label<input name="$name" type="$type" value="${esc(value)}"></label>""" +
@@ -56,7 +56,12 @@ ${field("place", "Název", s.place)}
 Funguje i iCloud, Outlook nebo Seznam (cokoli s odkazem .ics).</small>
 
 <h2>Okna</h2>
-<small>Zaškrtnutá okna se zobrazují, šipkami změníš pořadí, ★ je domovské okno. Okno Aplikace je vždy poslední.</small>
+<small>Zaškrtnutá okna se zobrazují, šipkami změníš pořadí, ★ je domovské okno. Okno Aplikace je vždy poslední.
+${if (s.tablet) "Panel teď běží v režimu tablet — tohle je pořadí oken pro tablet." else ""}</small>
+<label>Režim tablet<select name="tablet_mode" style="display:block;width:100%;padding:10px;margin-top:4px;border-radius:8px;border:1px solid #3a4652;background:#17202a;color:#f2f5f8;font-size:16px">
+<option value="auto"${if (s.tabletMode == "auto") " selected" else ""}>automaticky podle displeje</option>
+<option value="on"${if (s.tabletMode == "on") " selected" else ""}>zapnutý</option>
+<option value="off"${if (s.tabletMode == "off") " selected" else ""}>vypnutý</option></select></label>
 <div id="wins"></div>
 <input type="hidden" name="pages" id="pages" value="${esc(s.pages)}">
 <input type="hidden" name="home_page" id="home_page" value="${esc(s.homePage)}">
@@ -150,11 +155,14 @@ fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body
         f["place"]?.let { s.place = it.trim() }
         f["lat"]?.replace(',', '.')?.toDoubleOrNull()?.let { s.lat = it }
         f["lon"]?.replace(',', '.')?.toDoubleOrNull()?.let { s.lon = it }
-        f["pages"]?.let { v ->
+        val wasTablet = s.tablet
+        f["tablet_mode"]?.takeIf { it in setOf("auto", "on", "off") }?.let { s.tabletMode = it }
+        // pořadí oken z formuláře patří k režimu, ve kterém se stránka otevřela
+        if (s.tablet == wasTablet) f["pages"]?.let { v ->
             val list = v.split(',').map { it.trim() }.filter { it in Pages.all }
             if (list.isNotEmpty()) s.pages = list.joinToString(",")
         }
-        f["home_page"]?.trim()?.takeIf { it in Pages.all }?.let { s.homePage = it }
+        if (s.tablet == wasTablet) f["home_page"]?.trim()?.takeIf { it in Pages.all }?.let { s.homePage = it }
         f["idle_minutes"]?.toIntOrNull()?.let { s.idleMinutes = it.coerceIn(0, 600) }
         // radar: jen webová adresa (nebo nic) — nic jiného se do prohlížeče v hodinách nepustí
         f["radar_url"]?.trim()?.takeIf { it.isEmpty() || it.startsWith("http://") || it.startsWith("https://") }
