@@ -13,14 +13,13 @@ import cz.stihnuto.panel.Ui
 import cz.stihnuto.panel.purifier.Purifier
 import cz.stihnuto.panel.weather.WeatherApi
 import cz.stihnuto.panel.weather.WeatherIcon
-import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.math.abs
 
 /**
  * Přehled pro tablet — všechno důležité na jedné obrazovce:
  * nahoře velký čas s proužkem kvality vzduchu a počasí teď, uprostřed graf dneška
- * a zítřka (teplota, srážky, vítr), dole kalendář, topení, vzduch a co hraje.
+ * a zítřka (teplota, srážky, vítr), dole topení, vzduch a co hraje.
  * Klepnutí na kartu otevře její okno; hudba má tlačítka přímo na kartě.
  */
 class OverviewPage(ctx: Context) : Page(ctx) {
@@ -45,7 +44,6 @@ class OverviewPage(ctx: Context) : Page(ctx) {
     override fun onShow() {
         app.main.post(tick)
         app.weather.listen(onData)
-        app.calendar.listen(onData)
         app.heating.listen(onData)
         app.media.listen(onData)
         app.purifier.listen(onAir)
@@ -56,7 +54,6 @@ class OverviewPage(ctx: Context) : Page(ctx) {
     override fun onHide() {
         app.main.removeCallbacks(tick)
         app.weather.unlisten(onData)
-        app.calendar.unlisten(onData)
         app.heating.unlisten(onData)
         app.media.unlisten(onData)
         app.purifier.unlisten(onAir)
@@ -84,7 +81,6 @@ class OverviewPage(ctx: Context) : Page(ctx) {
         private val clockR = RectF()
         private val weatherR = RectF()
         private val graphR = RectF()
-        private val calR = RectF()
         private val heatR = RectF()
         private val airR = RectF()
         private val musicR = RectF()
@@ -106,17 +102,15 @@ class OverviewPage(ctx: Context) : Page(ctx) {
             clockR.set(g, g, g + clockW, g + topH)
             weatherR.set(clockR.right + g, g, w - g, g + topH)
             graphR.set(g, clockR.bottom + g, w - g, clockR.bottom + g + graphH)
-            val cw = (w - g * 5) / 4
+            val cw = (w - g * 4) / 3
             val by = graphR.bottom + g
-            calR.set(g, by, g + cw, by + botH)
-            heatR.set(calR.right + g, by, calR.right + g + cw, by + botH)
+            heatR.set(g, by, g + cw, by + botH)
             airR.set(heatR.right + g, by, heatR.right + g + cw, by + botH)
             musicR.set(airR.right + g, by, w - g, by + botH)
 
             drawClock(c, clockR)
             drawWeather(c, weatherR)
             drawGraph(c, graphR)
-            drawCalendar(c, calR)
             drawHeating(c, heatR)
             drawAir(c, airR)
             drawMusic(c, musicR)
@@ -249,42 +243,6 @@ class OverviewPage(ctx: Context) : Page(ctx) {
             }
         }
 
-        // --- kalendář: nejbližší události
-        private fun drawCalendar(c: Canvas, r: RectF) {
-            val rows = cardTitle(c, r, "Kalendář")
-            val cal = app.calendar
-            if (cal.urls.isEmpty()) { note(c, r, "Kalendář není nastavený (nastavení panelu na webu)."); return }
-            val list = cal.upcoming()
-            if (list.isEmpty()) { note(c, r, cal.error ?: if (cal.loaded) "Žádné události." else "Načítám…"); return }
-            val pad = u * 4f
-            val now = LocalDateTime.now()
-            val today = LocalDate.now()
-            list.take(rows).forEachIndexed { i, e ->
-                val y = rowY(r, i)
-                fill.color = Ui.PRIMARY
-                tmp.set(r.left + pad, y - u * 3.6f, r.left + pad + u * 0.6f, y + u * 1f)
-                c.drawRoundRect(tmp, u * 0.3f, u * 0.3f, fill)
-                val d = e.start.toLocalDate()
-                val day = when {
-                    !d.isAfter(today) -> ""
-                    d == today.plusDays(1) -> "zítra"
-                    else -> Ui.dayShort(d)
-                }
-                val time = when {
-                    e.allDay -> if (day.isEmpty()) "dnes" else ""
-                    e.start.isBefore(now) -> "teď"
-                    else -> Ui.time(e.start)
-                }
-                val label = listOf(day, time).filter { it.isNotEmpty() }.joinToString(" ")
-                val x = r.left + pad + u * 2.2f
-                dim.textSize = u * 3.3f
-                c.drawText(label, x, y, dim)
-                text.textSize = u * 3.4f; text.color = Ui.TEXT
-                val tx = x + dim.measureText(label) + u * 1.6f
-                c.drawText(fit(e.title, text, r.right - pad - tx), tx, y, text)
-            }
-        }
-
         // --- topení: hlavice, teplota → cíl
         private fun drawHeating(c: Canvas, r: RectF) {
             val repo = app.heating
@@ -379,7 +337,7 @@ class OverviewPage(ctx: Context) : Page(ctx) {
             text.textSize = u * 3.6f; text.color = Ui.TEXT
             c.drawText(fit(t ?: "Nic nehraje", text, tw), tx, ay + u * 4.2f, text)
             dim.textSize = u * 3.2f
-            c.drawText(fit(if (t != null) m.artist ?: "" else "Klepni a vyber hudbu", dim, tw), tx, ay + u * 8.6f, dim)
+            c.drawText(fit(if (t != null) m.artist ?: "" else "Klepni — otevře se YouTube Music", dim, tw), tx, ay + u * 8.6f, dim)
 
             // tlačítka předchozí / hrát–pauza / další
             val br = minOf(u * 4.6f, (r.bottom - tmp.bottom - pad) / 2.4f)
@@ -440,9 +398,9 @@ class OverviewPage(ctx: Context) : Page(ctx) {
                         hit(prevR, u) -> m.command("previous")
                         hit(playR, u) -> m.command("toggle")
                         hit(nextR, u) -> m.command("next")
-                        hit(musicR) -> app.showPage("music")
+                        // nic nehraje → rovnou YouTube Music, jinak okno Hudba
+                        hit(musicR) -> if (m.title == null && m.openApp("youtube_music")) Unit else app.showPage("music")
                         hit(weatherR) || hit(graphR) -> app.showPage("forecast")
-                        hit(calR) -> app.showPage("calendar")
                         hit(heatR) || hit(airR) -> app.showPage("home")
                     }
                 }

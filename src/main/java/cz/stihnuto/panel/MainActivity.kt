@@ -63,7 +63,12 @@ class MainActivity : Activity() {
             }
         })
         if (tablet) rail = TopBar(this, vertical = true).apply {
-            onPick = { i -> show(i, if (i > index) 1 else -1) }
+            onPick = { i ->
+                // spouštěč (YouTube Music) otevře rovnou aplikaci
+                val launch = Pages.LAUNCHERS[ids.getOrNull(i)]
+                if (launch != null && app.media.openApp(launch)) resetIdle()
+                else show(i, if (i > index) 1 else -1)
+            }
             root.addView(this, FrameLayout.LayoutParams(railW, -1, Gravity.START))
         }
         dots = Dots(this) { i -> show(i, if (i > index) 1 else -1) }

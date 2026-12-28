@@ -507,7 +507,9 @@ class MediaRepo(app: App) : Repo(app) {
     fun openApp(key: String, query: String? = null): Boolean {
         val pkgs = when (key) {
             "youtube" -> listOf(APPS.getValue("youtube"), APPS.getValue("newpipe"))
-            "youtube_music" -> listOf(APPS.getValue("newpipe"))
+            // hodiny: NewPipe (YouTube Music je na ně moc těžký); tablet: YouTube Music, NewPipe jako záloha
+            "youtube_music" -> if (app.settings.tablet) listOf(APPS.getValue("youtube_music"), APPS.getValue("newpipe"))
+                else listOf(APPS.getValue("newpipe"))
             else -> listOf(APPS[key] ?: return false) // jen aplikace ze seznamu, žádný libovolný balíček
         }
         for (pkg in pkgs) {

@@ -78,6 +78,12 @@ object YtMusic {
      * mix (RD…), aby po ní hrály podobné.
      */
     fun open(app: App, url: String): Boolean {
+        // tablet: rovnou v YouTube Music (přihlášený účet, Premium)
+        if (app.settings.tablet) {
+            val ytm = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(MediaRepo.APPS.getValue("youtube_music"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (ytm.resolveActivity(app.packageManager) != null) { app.startActivity(ytm); return true }
+        }
         val pkg = MediaRepo.APPS.getValue("newpipe")
         if (Updater.installedVersion(app, pkg) == null) return false
         val u = Uri.parse(url)

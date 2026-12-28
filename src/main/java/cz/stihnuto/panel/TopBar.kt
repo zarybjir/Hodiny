@@ -27,7 +27,7 @@ class TopBar(ctx: Context, private val vertical: Boolean = false) : View(ctx) {
     private fun label(id: String) = when (id) {
         "clock" -> "Čas"; "calendar" -> "Kalendář"; "weather" -> "Počasí"; "hourly" -> "Předpověď"
         "radar" -> "Radar"; "music" -> "Hudba"; "heating" -> "Topení"; "air" -> "Vzduch"; "claude" -> "Pepo"; "apps" -> "Aplikace"
-        "overview" -> "Přehled"; "forecast" -> "Počasí"; "home" -> "Domov"
+        "overview" -> "Přehled"; "forecast" -> "Počasí"; "home" -> "Domov"; "ytmusic" -> "YT Music"
         else -> cz.stihnuto.panel.pages.Pages.all[id]?.title ?: id
     }
 
@@ -93,6 +93,12 @@ class TopBar(ctx: Context, private val vertical: Boolean = false) : View(ctx) {
                 path.lineTo(cx + r * 0.8f, cy - r * 0.05f); path.lineTo(cx + r * 0.8f, cy + r * 0.9f)
                 path.lineTo(cx - r * 0.8f, cy + r * 0.9f); path.lineTo(cx - r * 0.8f, cy - r * 0.05f); path.close()
                 c.drawPath(path, p)
+            }
+            "ytmusic" -> { // kroužek s trojúhelníkem „přehrát“
+                c.drawCircle(cx, cy, r, p)
+                val path = Path()
+                path.moveTo(cx - r * 0.3f, cy - r * 0.45f); path.lineTo(cx + r * 0.45f, cy); path.lineTo(cx - r * 0.3f, cy + r * 0.45f); path.close()
+                p.style = Paint.Style.FILL; c.drawPath(path, p); p.style = Paint.Style.STROKE
             }
             "clock" -> { c.drawCircle(cx, cy, r, p); line(cx, cy, cx, cy - r * 0.55f); line(cx, cy, cx + r * 0.5f, cy) }
             "calendar" -> {

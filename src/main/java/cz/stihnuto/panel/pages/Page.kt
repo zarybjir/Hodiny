@@ -42,10 +42,14 @@ object Pages {
         "overview" to Info("Přehled") { OverviewPage(it) },
         "forecast" to Info("Počasí a předpověď") { SplitPage(it, vertical = true, WeatherPage(it), HourlyPage(it), 0.56f) },
         "home" to Info("Domov (topení a vzduch)") { SplitPage(it, vertical = false, HeatingPage(it), AirPage(it), 0.57f) },
+        "ytmusic" to Info("YouTube Music") { YtMusicPage(it) },
     )
 
     /** Okna, která dávají smysl jen na velkém displeji. */
-    val TABLET_ONLY = setOf("overview", "forecast", "home")
+    val TABLET_ONLY = setOf("overview", "forecast", "home", "ytmusic")
+
+    /** Položky lišty, které místo okna rovnou otevřou aplikaci. */
+    val LAUNCHERS = mapOf("ytmusic" to "youtube_music")
 
     /** Okna, která jdou v daném režimu vybrat do pořadí. */
     fun available(tablet: Boolean): List<String> =
@@ -60,6 +64,22 @@ object Pages {
         "forecast" -> listOf("weather", "hourly")
         "home" -> listOf("heating", "air")
         else -> emptyList()
+    }
+}
+
+/** Spouštěč YouTube Music (tablet): klepnutí v liště ho otevře rovnou, přejetím se ukáže tohle okno. */
+class YtMusicPage(ctx: Context) : Page(ctx) {
+    private val u = cz.stihnuto.panel.Ui.unit(ctx)
+    override val view: View = android.widget.LinearLayout(ctx).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        gravity = android.view.Gravity.CENTER
+        addView(cz.stihnuto.panel.Ui.text(ctx, "YouTube Music", u * 9, cz.stihnuto.panel.Ui.TEXT, cz.stihnuto.panel.Ui.MEDIUM))
+        addView(cz.stihnuto.panel.Ui.text(ctx, "Hudba z tvého účtu. Pepovi můžeš říct třeba „pusť Lucii“.",
+            u * 4.2f, cz.stihnuto.panel.Ui.DIM), android.widget.LinearLayout.LayoutParams(-2, -2).apply { topMargin = (u * 3).toInt() })
+        addView(cz.stihnuto.panel.Ui.button(ctx, "Otevřít YouTube Music", u * 5.5f, cz.stihnuto.panel.Ui.PRIMARY, cz.stihnuto.panel.Ui.BG) {
+            if (!cz.stihnuto.panel.App.instance.media.openApp("youtube_music"))
+                android.widget.Toast.makeText(ctx, "YouTube Music není nainstalovaný", android.widget.Toast.LENGTH_LONG).show()
+        }, android.widget.LinearLayout.LayoutParams(-2, -2).apply { topMargin = (u * 6).toInt() })
     }
 }
 

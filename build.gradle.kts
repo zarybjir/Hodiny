@@ -11,8 +11,8 @@ android {
         applicationId = "cz.stihnuto.panel"
         minSdk = 26
         targetSdk = 34
-        versionCode = 91
-        versionName = "0.91"
+        versionCode = 92
+        versionName = "0.92"
         ndk { abiFilters += setOf("armeabi-v7a", "arm64-v8a") }
     }
 

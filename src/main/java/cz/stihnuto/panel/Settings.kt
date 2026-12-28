@@ -27,7 +27,7 @@ class Settings(ctx: Context) {
         get() = if (tablet) tabletPages else clockPages
         set(v) { if (tablet) tabletPages = v else clockPages = v }
     private var clockPages: String by str("pages", "clock,calendar,weather,hourly,radar,music,heating,air,claude")
-    private var tabletPages: String by str("tablet_pages", "overview,calendar,forecast,radar,home,music,claude")
+    private var tabletPages: String by str("tablet_pages", "overview,forecast,radar,home,music,ytmusic,claude")
 
     /** Odkazy na kalendáře ve formátu iCal (.ics), každý na nový řádek. */
     var calendarUrls: String by str("calendar_urls", "")
@@ -123,6 +123,15 @@ class Settings(ctx: Context) {
                 p.edit().putString("pages", list.joinToString(",")).apply()
             }
             p.edit().putInt("pages_version", 3).apply()
+        }
+        // tablet: bez kalendáře, s YouTube Music hned za Hudbou
+        if (p.getInt("tablet_pages_version", 1) < 2) {
+            p.getString("tablet_pages", null)?.let { saved ->
+                val list = saved.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "calendar" }.toMutableList()
+                if ("ytmusic" !in list) list.add(list.indexOf("music").let { if (it >= 0) it + 1 else list.size }, "ytmusic")
+                p.edit().putString("tablet_pages", list.joinToString(",")).apply()
+            }
+            p.edit().putInt("tablet_pages_version", 2).apply()
         }
         // noční ztlumení podsvícení zrušeno
         if (p.getInt("night_version", 1) < 3) {
